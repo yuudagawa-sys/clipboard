@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>クリップ置き場</title>
+<meta name="theme-color" content="#147d6f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="クリップ置き場">
+<style>
+  :root{
+    --bg:#f4efe6; --card:#ffffff; --ink:#22302c; --muted:#7a7568;
+    --teal:#147d6f; --teal-dark:#0f6559; --line:#e3dccb; --danger:#c0453e;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0;}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:-apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    padding:16px 16px calc(20px + env(safe-area-inset-bottom));
+    max-width:560px; margin:0 auto;
+  }
+  header{display:flex; align-items:flex-start; justify-content:space-between; gap:12px;}
+  h1{font-size:26px; line-height:1.35; margin:4px 0 10px; font-weight:800; letter-spacing:.02em;}
+  .guide-btn{
+    flex:none; border:1px solid var(--line); background:#fff; color:var(--ink);
+    border-radius:999px; padding:9px 16px; font-size:15px; font-weight:600; cursor:pointer;
+  }
+  .pills{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;}
+  .pill{
+    background:#fff; border:1px solid var(--line); border-radius:999px;
+    padding:7px 14px; font-size:14px; font-weight:600;
+  }
+  .pill.dim{color:var(--muted); font-weight:500;}
+  .toolbar{display:flex; align-items:center; gap:10px; margin-bottom:10px;}
+  .tool-btn{
+    border:1px solid var(--line); background:#fff; border-radius:999px;
+    padding:10px 22px; font-size:16px; font-weight:700; color:var(--ink); cursor:pointer;
+  }
+  .tool-btn:disabled{opacity:.35; cursor:default;}
+  .tool-note{font-size:13px; color:var(--muted); line-height:1.5;}
+  .warn{font-size:13.5px; color:#6d675a; line-height:1.7; margin:6px 0 14px;}
+  .viewport{overflow:hidden; border-radius:22px;}
+  .track{display:flex; transition:transform .28s ease;}
+  .slot{
+    flex:0 0 100%; background:var(--card); border-radius:22px; min-height:380px;
+    padding:20px; display:flex; flex-direction:column; position:relative;
+  }
+  .slot.empty{border:2px dashed var(--line); background:#fffdf8;}
+  .slot-head{display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;}
+  .slot-num{
+    width:42px; height:42px; border-radius:50%; background:#efe9db; color:#8a8271;
+    display:flex; align-items:center; justify-content:center; font-weight:800; font-size:18px;
+  }
+  .slot-state{font-size:14px; color:var(--muted);}
+  .slot-state .remain{color:var(--teal-dark); font-weight:700;}
+  .pin-badge{color:var(--danger); font-weight:700;}
+  .slot-text{
+    flex:1; font-size:17px; line-height:1.75; white-space:pre-wrap; word-break:break-word;
+    overflow-y:auto; max-height:300px; cursor:pointer;
+  }
+  .empty-msg{flex:1; color:#9a937f; font-size:16.5px; line-height:1.9; padding-top:6px;}
+  .bar{height:6px; background:#efe9db; border-radius:99px; overflow:hidden; margin:12px 0 4px;}
+  .bar > div{height:100%; background:var(--teal); border-radius:99px;}
+  .slot-actions{display:flex; gap:10px; margin-top:14px;}
+  .btn{
+    flex:1; border:none; border-radius:14px; padding:16px 10px; font-size:16.5px;
+    font-weight:700; cursor:pointer;
+  }
+  .btn-primary{background:var(--teal); color:#fff;}
+  .btn-primary:active{background:var(--teal-dark);}
+  .btn-ghost{background:#fff; border:1.5px solid var(--line); color:var(--ink);}
+  .btn-danger{background:#fff; border:1.5px solid #ecc9c6; color:var(--danger);}
+  .btn-pin{background:#fff; border:1.5px solid var(--line); color:var(--ink);}
+  .btn-pin.on{border-color:var(--danger); color:var(--danger); background:#fdf1f0;}
+  textarea{
+    width:100%; flex:1; min-height:170px; border:1.5px solid var(--line); border-radius:14px;
+    padding:14px; font-size:16.5px; line-height:1.7; font-family:inherit; resize:vertical;
+  }
+  .nav{display:flex; align-items:center; justify-content:space-between; margin-top:16px;}
+  .arrow{
+    width:52px; height:52px; border-radius:50%; border:1px solid var(--line); background:#fff;
+    font-size:22px; cursor:pointer; color:var(--ink);
+  }
+  .dots{display:flex; gap:8px;}
+  .dot{width:9px; height:9px; border-radius:50%; background:#d8d1bd; border:none; padding:0; cursor:pointer;}
+  .dot.on{background:var(--teal); transform:scale(1.25);}
+  .toast{
+    position:fixed; left:50%; bottom:calc(28px + env(safe-area-inset-bottom)); transform:translateX(-50%) translateY(20px);
+    background:#22302c; color:#fff; padding:12px 22px; border-radius:999px; font-size:15px; font-weight:600;
+    opacity:0; pointer-events:none; transition:.25s;
+  }
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+  dialog{
+    border:none; border-radius:20px; padding:24px; max-width:92vw; width:480px;
+    background:#fff; color:var(--ink);
+  }
+  dialog::backdrop{background:rgba(34,48,44,.45);}
+  dialog h2{margin:0 0 12px; font-size:19px;}
+  dialog p, dialog li{font-size:15px; line-height:1.8;}
+  dialog ol{padding-left:20px; margin:6px 0;}
+  .close-btn{margin-top:14px; width:100%;}
+</style>
+</head>
+<body>
+<header>
+  <h1>預けて、使って、<br>24時間で消える。</h1>
+  <button class="guide-btn" id="guideBtn">開き方 ⚙</button>
+</header>
+
+<div class="pills">
+  <span class="pill" id="countPill">0 / 10 使用中</span>
+  <span class="pill dim" id="statePill">全部空きです</span>
+</div>
+
+<div class="toolbar">
+  <button class="tool-btn" id="undoBtn">↩ 戻る</button>
+  <button class="tool-btn" id="redoBtn">進む ↪</button>
+  <span class="tool-note">間違えて消しても「戻る」で復活できます</span>
+</div>
+
+<p class="warn">⚠ パスワードや暗証番号など大事なものは入れないでください。一時メモ用です。枠は左右スワイプで切り替わります。📌ピン留めした枠は24時間たっても消えません。</p>
+
+<div class="viewport"><div class="track" id="track"></div></div>
+
+<div class="nav">
+  <button class="arrow" id="prevBtn" aria-label="前の枠">‹</button>
+  <div class="dots" id="dots"></div>
+  <button class="arrow" id="nextBtn" aria-label="次の枠">›</button>
+</div>
+
+<div class="toast" id="toast">コピーしました</div>
+
+<dialog id="guide">
+  <h2>開き方</h2>
+  <p><strong>iPhoneのホーム画面に置く</strong></p>
+  <ol>
+    <li>このページを Safari で開く</li>
+    <li>下の共有ボタン（四角に↑）をタップ</li>
+    <li>「ホーム画面に追加」→「追加」</li>
+  </ol>
+  <p>ホーム画面のアイコンから、アプリのように直接開けます。</p>
+  <p><strong>背面タップで開く</strong></p>
+  <ol>
+    <li>「ショートカット」アプリで新規ショートカットを作り、「URLを開く」にこのページのアドレスを設定</li>
+    <li>設定 → アクセシビリティ → タッチ → 背面タップ で、そのショートカットを割り当てる</li>
+  </ol>
+  <p>預けた文字は、この端末の中にだけ保存されます。他の端末とは同期しません。</p>
+  <button class="btn btn-primary close-btn" id="guideClose">閉じる</button>
+</dialog>
+
+<script>
+"use strict";
+const KEY = "clipboard-pwa-v1";
+const N = 10;
+const DAY = 24 * 60 * 60 * 1000;
+
+let slots = load();
+let idx = 0;
+let undoStack = [];
+let redoStack = [];
+let editing = -1; // slot index in manual-input mode, -1 = none
+
+function load(){
+  try{
+    const raw = localStorage.getItem(KEY);
+    if(raw){
+      const arr = JSON.parse(raw);
+      if(Array.isArray(arr) && arr.length === N) return arr;
+    }
+  }catch(e){}
+  return Array.from({length:N}, () => null);
+}
+function save(){
+  try{ localStorage.setItem(KEY, JSON.stringify(slots)); }catch(e){}
+}
+function sweep(){
+  const now = Date.now();
+  let changed = false;
+  slots = slots.map(s => {
+    if(s && !s.pinned && s.expiresAt && now > s.expiresAt){ changed = true; return null; }
+    return s;
+  });
+  if(changed) save();
+}
+function pushUndo(){
+  undoStack.push(JSON.stringify(slots));
+  if(undoStack.length > 100) undoStack.shift();
+  redoStack = [];
+}
+function setSlot(i, val){ pushUndo(); slots[i] = val; save(); render(); }
+function clearSlot(i){ if(!slots[i]) return; pushUndo(); slots[i] = null; save(); render(); }
+function togglePin(i){
+  const s = slots[i]; if(!s) return;
+  pushUndo();
+  s.pinned = !s.pinned;
+  if(s.pinned){ s.expiresAt = null; }
+  else { s.expiresAt = Date.now() + DAY; }
+  save(); render();
+}
+function undo(){
+  if(!undoStack.length) return;
+  redoStack.push(JSON.stringify(slots));
+  slots = JSON.parse(undoStack.pop());
+  editing = -1; save(); render();
+}
+function redo(){
+  if(!redoStack.length) return;
+  undoStack.push(JSON.stringify(slots));
+  slots = JSON.parse(redoStack.pop());
+  editing = -1; save(); render();
+}
+function remainText(s){
+  if(s.pinned) return '<span class="pin-badge">📌 ピン留め中（消えません）</span>';
+  const ms = s.expiresAt - Date.now();
+  if(ms <= 0) return "まもなく消えます";
+  const h = Math.floor(ms / 3600000);
+  const m = Math.floor((ms % 3600000) / 60000);
+  const label = h > 0 ? `あと約${h}時間${m}分` : `あと約${m}分`;
+  return `<span class="remain">${label}</span> で消えます`;
+}
+function esc(t){
+  return t.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+let toastTimer = null;
+function toast(msg){
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 1600);
+}
+async function copyText(t){
+  try{ await navigator.clipboard.writeText(t); toast("コピーしました"); }
+  catch(e){
+    const ta = document.createElement("textarea");
+    ta.value = t; document.body.appendChild(ta); ta.select();
+    try{ document.execCommand("copy"); toast("コピーしました"); }
+    catch(_){ toast("コピーできませんでした"); }
+    ta.remove();
+  }
+}
+async function pasteInto(i){
+  try{
+    const t = await navigator.clipboard.readText();
+    if(t){ setSlot(i, {text:t, savedAt:Date.now(), expiresAt:Date.now()+DAY, pinned:false}); toast("預けました"); return; }
+    toast("クリップボードが空でした");
+  }catch(e){
+    editing = i; render();
+    toast("貼り付けできなかったので手入力でどうぞ");
+  }
+}
+function render(){
+  sweep();
+  const track = document.getElementById("track");
+  track.innerHTML = "";
+  slots.forEach((s, i) => {
+    const d = document.createElement("section");
+    if(!s){
+      d.className = "slot empty";
+      if(editing === i){
+        d.innerHTML = `
+          <div class="slot-head"><span class="slot-num">${i+1}</span><span class="slot-state">空き</span></div>
+          <textarea id="ta${i}" placeholder="ここに文字を入力してください"></textarea>
+          <div class="slot-actions">
+            <button class="btn btn-primary" data-act="save" data-i="${i}">保存する</button>
+            <button class="btn btn-ghost" data-act="cancel" data-i="${i}">やめる</button>
+          </div>`;
+      }else{
+        d.innerHTML = `
+          <div class="slot-head"><span class="slot-num">${i+1}</span><span class="slot-state">空き</span></div>
+          <div class="empty-msg">まだ何も入っていません。<br>コピーした文字をここに預けられます。</div>
+          <div class="slot-actions">
+            <button class="btn btn-primary" data-act="paste" data-i="${i}">📋 貼って保存</button>
+            <button class="btn btn-ghost" data-act="edit" data-i="${i}">手入力する</button>
+          </div>`;
+      }
+    }else{
+      const pct = s.pinned ? 100 : Math.max(0, Math.min(100, (s.expiresAt - Date.now()) / DAY * 100));
+      d.className = "slot";
+      d.innerHTML = `
+        <div class="slot-head"><span class="slot-num">${i+1}</span><span class="slot-state">${remainText(s)}</span></div>
+        <div class="slot-text" data-act="copy" data-i="${i}" title="タップでコピー">${esc(s.text)}</div>
+        ${s.pinned ? "" : `<div class="bar"><div style="width:${pct}%"></div></div>`}
+        <div class="slot-actions">
+          <button class="btn btn-primary" data-act="copy" data-i="${i}">コピーする</button>
+          <button class="btn btn-pin ${s.pinned ? "on" : ""}" data-act="pin" data-i="${i}">📌 ${s.pinned ? "ピンを外す" : "ピン留め"}</button>
+          <button class="btn btn-danger" data-act="del" data-i="${i}">消す</button>
+        </div>`;
+    }
+    track.appendChild(d);
+  });
+  track.style.transform = `translateX(-${idx * 100}%)`;
+  const used = slots.filter(Boolean).length;
+  document.getElementById("countPill").textContent = `${used} / ${N} 使用中`;
+  document.getElementById("statePill").textContent = used === 0 ? "全部空きです" : used === N ? "全部うまっています" : "空きがあります";
+  document.getElementById("undoBtn").disabled = !undoStack.length;
+  document.getElementById("redoBtn").disabled = !redoStack.length;
+  const dots = document.getElementById("dots");
+  dots.innerHTML = "";
+  slots.forEach((_, i) => {
+    const b = document.createElement("button");
+    b.className = "dot" + (i === idx ? " on" : "");
+    b.setAttribute("aria-label", `枠${i+1}`);
+    b.addEventListener("click", () => { idx = i; editing = -1; render(); });
+    dots.appendChild(b);
+  });
+  if(editing >= 0){
+    const ta = document.getElementById("ta" + editing);
+    if(ta) ta.focus();
+  }
+}
+function go(d){
+  idx = Math.max(0, Math.min(N - 1, idx + d));
+  editing = -1;
+  render();
+}
+document.getElementById("prevBtn").addEventListener("click", () => go(-1));
+document.getElementById("nextBtn").addEventListener("click", () => go(1));
+document.getElementById("undoBtn").addEventListener("click", undo);
+document.getElementById("redoBtn").addEventListener("click", redo);
+document.getElementById("track").addEventListener("click", e => {
+  const el = e.target.closest("[data-act]");
+  if(!el) return;
+  const i = Number(el.dataset.i);
+  const act = el.dataset.act;
+  if(act === "paste") pasteInto(i);
+  else if(act === "edit"){ editing = i; render(); }
+  else if(act === "cancel"){ editing = -1; render(); }
+  else if(act === "save"){
+    const ta = document.getElementById("ta" + i);
+    const t = ta ? ta.value : "";
+    if(t){ editing = -1; setSlot(i, {text:t, savedAt:Date.now(), expiresAt:Date.now()+DAY, pinned:false}); toast("預けました"); }
+    else { editing = -1; render(); }
+  }
+  else if(act === "copy"){ const s = slots[i]; if(s) copyText(s.text); }
+  else if(act === "del") clearSlot(i);
+  else if(act === "pin") togglePin(i);
+});
+let touchX = null;
+const vp = document.querySelector(".viewport");
+vp.addEventListener("touchstart", e => { touchX = e.touches[0].clientX; }, {passive:true});
+vp.addEventListener("touchend", e => {
+  if(touchX === null) return;
+  const dx = e.changedTouches[0].clientX - touchX;
+  if(Math.abs(dx) > 48) go(dx < 0 ? 1 : -1);
+  touchX = null;
+}, {passive:true});
+const guide = document.getElementById("guide");
+document.getElementById("guideBtn").addEventListener("click", () => guide.showModal());
+document.getElementById("guideClose").addEventListener("click", () => guide.close());
+render();
+setInterval(render, 30000);
+if("serviceWorker" in navigator){
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+</script>
+</body>
+</html>
