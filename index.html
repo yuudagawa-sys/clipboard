@@ -315,7 +315,7 @@ function render(){
   }
 }
 function go(d){
-  idx = Math.max(0, Math.min(N - 1, idx + d));
+  idx = (idx + d + N) % N;
   editing = -1;
   render();
 }

@@ -1,4 +1,4 @@
-const CACHE = "clipboard-pwa-v1";
+const CACHE = "clipboard-pwa-v2";
 const ASSETS = [
   "./",
   "./index.html",
